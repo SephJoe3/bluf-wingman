@@ -1,7 +1,61 @@
 <!DOCTYPE html>
-<html>
-<head><meta charset="UTF-8"><title>Wingman</title></head>
-<body style="font-family:sans-serif;background:#14161A;color:#ECE9E4;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
-  <p>Wingman is under construction.</p>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Wingman</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#14161A">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="screen">
+  <h1>Wingman</h1>
+  <p class="subtitle">Quick capture for BLUF</p>
+
+  <!-- Shown until connected -->
+  <div class="connect-gate" id="connectGate">
+    <p>Connect your Google account to start capturing notes and see today's dashboard.</p>
+    <button class="btn btn-primary" id="btnConnect">Connect Google</button>
+  </div>
+
+  <!-- Shown once connected -->
+  <div id="mainContent" style="display:none;">
+
+    <div class="capture-block">
+      <textarea id="noteInput" placeholder="Jot a meeting note…" autocomplete="off"></textarea>
+      <button class="btn btn-primary" id="btnSave">Save Note</button>
+      <div class="save-status" id="saveStatus"></div>
+    </div>
+
+    <div class="dash-section">
+      <h2>Current Focus</h2>
+      <div id="focusCard"><p class="empty-hint">Loading…</p></div>
+    </div>
+
+    <div class="dash-section">
+      <h2>Today's Queue</h2>
+      <div id="queueList"><p class="empty-hint">Loading…</p></div>
+    </div>
+
+    <div class="dash-section">
+      <div class="dash-stats-row" id="statsRow"></div>
+    </div>
+
+    <div class="wingman-footer">
+      <span id="lastSyncedText">—</span>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <button class="refresh-btn" id="btnRefresh">Refresh</button>
+        <button id="btnDisconnect">Disconnect</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="app.js"></script>
 </body>
 </html>

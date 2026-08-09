@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connecting…</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="screen">
+  <div class="connect-gate">
+    <p id="statusText">Connecting to Google…</p>
+  </div>
+</div>
+<script>
+(async function(){
+  const statusEl = document.getElementById('statusText');
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+  const state = params.get('state');
+  const error = params.get('error');
+
+  const storedState = localStorage.getItem('wingman_oauth_state');
+  const codeVerifier = localStorage.getItem('wingman_code_verifier');
+
+  if(error){
+    statusEl.textContent = 'Sign-in was cancelled or failed: ' + error;
+    return;
+  }
+  if(!code || !state || state !== storedState || !codeVerifier){
+    statusEl.textContent = 'Sign-in failed — state mismatch. Please try again from the app.';
+    return;
+  }
+
+  try{
+    const res = await fetch('/api/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        grant_type: 'authorization_code',
+        code,
+        code_verifier: codeVerifier,
+        redirect_uri: window.location.origin + '/callback.html'
+      })
+    });
+    const data = await res.json();
+    if(!res.ok || data.error){
+      statusEl.textContent = 'Connection failed: ' + (data.error || res.status);
+      return;
+    }
+
+    localStorage.setItem('wingman_access_token', data.access_token);
+    localStorage.setItem('wingman_refresh_token', data.refresh_token);
+    localStorage.setItem('wingman_token_expires_at', String(Date.now() + data.expires_in * 1000));
+    localStorage.removeItem('wingman_oauth_state');
+    localStorage.removeItem('wingman_code_verifier');
+
+    statusEl.textContent = 'Connected — redirecting…';
+    window.location.href = '/';
+  }catch(err){
+    statusEl.textContent = 'Connection failed: ' + err.message;
+  }
+})();
+</script>
+</body>
+</html>
