@@ -283,11 +283,17 @@ async function init(){
 
   document.getElementById('connectGate').style.display = 'none';
   document.getElementById('mainContent').style.display = 'block';
+  document.getElementById('btnRefresh').style.display = 'flex';
 
   document.getElementById('btnDisconnect').addEventListener('click', () => {
     if(confirm('Disconnect Google?')) disconnect();
   });
-  document.getElementById('btnRefresh').addEventListener('click', refreshDashboard);
+  document.getElementById('btnRefresh').addEventListener('click', async () => {
+    const btn = document.getElementById('btnRefresh');
+    btn.classList.add('spinning');
+    await refreshDashboard();
+    btn.classList.remove('spinning');
+  });
 
   const noteInput = document.getElementById('noteInput');
   const statusEl = document.getElementById('saveStatus');
