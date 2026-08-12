@@ -17,6 +17,7 @@
     <div>
       <h1>Wingman</h1>
       <p class="subtitle">Quick capture for BLUF</p>
+      <span class="pending-badge" id="pendingBadge" style="display:none;"></span>
     </div>
     <button class="refresh-icon-btn" id="btnRefresh" title="Refresh" style="display:none;">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -37,6 +38,11 @@
   <div id="mainContent" style="display:none;">
 
     <div class="capture-block">
+      <div class="chip-row">
+        <button type="button" class="chip" data-prefix="💡 Idea: ">💡 Idea</button>
+        <button type="button" class="chip" data-prefix="📞 Call: ">📞 Call</button>
+        <button type="button" class="chip" data-prefix="✅ Follow-up: ">✅ Follow-up</button>
+      </div>
       <textarea id="noteInput" placeholder="Jot a meeting note…" autocomplete="off"></textarea>
       <button class="btn btn-primary" id="btnSave">Save Note</button>
       <div class="save-status" id="saveStatus"></div>
@@ -48,12 +54,22 @@
     </div>
 
     <div class="dash-section">
-      <h2>Today's Queue</h2>
+      <h2>Up Next</h2>
       <div id="queueList"><p class="empty-hint">Loading…</p></div>
     </div>
 
     <div class="dash-section">
+      <h2>Flagged for Tomorrow</h2>
+      <div id="flaggedList"><p class="empty-hint">Loading…</p></div>
+    </div>
+
+    <div class="dash-section">
       <div class="dash-stats-row" id="statsRow"></div>
+    </div>
+
+    <div class="dash-section">
+      <h2>Buckets</h2>
+      <div id="bucketAccordion"><p class="empty-hint">Loading…</p></div>
     </div>
 
     <div class="wingman-footer">

@@ -10,6 +10,7 @@
   --accent:        #5FD4C4;
   --accent-dim:    #2C4C48;
   --warn:          #E8A33D;
+  --flag-continue: #E1636B; /* matches BLUF's exact continue-tomorrow/high-priority color */
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-body: system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, monospace;
@@ -71,6 +72,17 @@ h1{
 .refresh-icon-btn.spinning svg{animation:spin 0.8s linear infinite;}
 @keyframes spin{ to{ transform:rotate(360deg); } }
 
+.pending-badge{
+  display:inline-block;
+  background:var(--warn);
+  color:#2b1d06;
+  font-size:10.5px;
+  font-weight:600;
+  padding:2px 8px;
+  border-radius:10px;
+  margin-top:4px;
+}
+
 /* ---- connect gate ---- */
 .connect-gate{
   flex:1;
@@ -85,6 +97,17 @@ h1{
 
 /* ---- capture ---- */
 .capture-block{margin-bottom:24px;}
+.chip-row{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;}
+.chip{
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  color:var(--text-muted);
+  border-radius:14px;
+  padding:6px 12px;
+  font-size:12.5px;
+  cursor:pointer;
+}
+.chip:active{background:var(--surface-3); color:var(--text);}
 textarea{
   width:100%;
   min-height:120px;
@@ -140,6 +163,9 @@ textarea:focus{outline:1px solid var(--accent); border-color:var(--accent);}
   padding:12px 14px;
   font-size:14px;
 }
+.dash-focus-meta{display:flex; gap:10px; margin-top:8px; font-size:11.5px; color:var(--text-muted);}
+.focus-status.running{color:var(--accent);}
+.focus-status.paused{color:var(--text-faint);}
 .dash-queue-item{
   background:var(--surface-2);
   border:1px solid var(--border);
@@ -148,6 +174,9 @@ textarea:focus{outline:1px solid var(--accent); border-color:var(--accent);}
   font-size:13px;
   margin-bottom:6px;
 }
+.dash-queue-item-main{margin-bottom:2px;}
+.dash-queue-item-badges{display:flex; gap:6px; margin-top:2px;}
+.dash-queue-item-tags{margin-top:4px;}
 .dash-stats-row{display:flex; gap:10px;}
 .dash-stat{
   flex:1;
@@ -160,6 +189,90 @@ textarea:focus{outline:1px solid var(--accent); border-color:var(--accent);}
 .dash-stat .num{font-family:var(--font-mono); font-size:20px; color:var(--accent); display:block;}
 .dash-stat .label{font-size:10.5px; color:var(--text-muted);}
 .empty-hint{font-size:13px; color:var(--text-faint);}
+.dim{color:var(--text-faint);}
+
+/* ---- badges shared between "Up Next" and the bucket accordion, matching BLUF's exact palette ---- */
+.priority-badge{font-size:11px; line-height:1;}
+.priority-badge.priority-high{color:var(--flag-continue);}
+.priority-badge.priority-medium{color:var(--warn);}
+.priority-badge.priority-low{color:var(--text-muted);}
+.flag-icon{font-size:11px; line-height:1;}
+.notes-badge{font-size:11px; line-height:1; cursor:default;}
+.tag-pill{
+  display:inline-flex;
+  align-items:center;
+  background:var(--surface-3);
+  padding:3px 9px;
+  border-radius:12px;
+  font-size:11px;
+  margin-right:4px;
+}
+
+/* ---- bucket browsing ---- */
+.bucket-group{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-top:3px solid var(--border); /* overridden per-bucket via inline style="border-top-color:..." to match BLUF's bucket color */
+  border-radius:10px;
+  margin-bottom:8px;
+  overflow:hidden;
+}
+.bucket-group-head{
+  width:100%;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  background:none;
+  border:none;
+  color:var(--text);
+  padding:11px 14px;
+  font-size:13.5px;
+  font-weight:600;
+  cursor:pointer;
+  text-align:left;
+}
+.bucket-group-name{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.bucket-group-count{
+  font-family:var(--font-mono);
+  font-size:11.5px;
+  color:var(--text-muted);
+  background:var(--surface-2);
+  border-radius:8px;
+  padding:1px 7px;
+}
+.bucket-group-chevron{color:var(--text-faint); font-size:12px;}
+.bucket-group-body{padding:0 10px 10px;}
+
+.task-row{
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:9px 12px;
+  margin-top:6px;
+  font-size:13px;
+}
+.task-row-head{
+  width:100%;
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:8px;
+  background:none;
+  border:none;
+  color:var(--text);
+  padding:0;
+  font:inherit;
+  text-align:left;
+  cursor:pointer;
+}
+.task-row-text{flex:1;}
+.task-row-badges{display:flex; gap:5px; flex-shrink:0;}
+.task-row-tags{margin-top:6px;}
+.task-row-detail{margin-top:10px; padding-top:10px; border-top:1px solid var(--border);}
+.task-notes-text{font-size:12.5px; color:var(--text-muted); white-space:pre-wrap; margin-bottom:8px;}
+.task-note-form textarea.task-note-input{min-height:52px; font-size:14px; padding:10px; margin-bottom:6px;}
+.btn-small{padding:8px 14px; font-size:13px; width:auto;}
+.task-note-status{font-size:11.5px; color:var(--text-faint); margin-top:4px; min-height:14px;}
 
 /* ---- footer ---- */
 .wingman-footer{
@@ -171,6 +284,7 @@ textarea:focus{outline:1px solid var(--accent); border-color:var(--accent);}
   font-size:11.5px;
   color:var(--text-faint);
 }
+#lastSyncedText.stale{color:var(--warn);}
 .wingman-footer button{
   background:none;
   border:none;
