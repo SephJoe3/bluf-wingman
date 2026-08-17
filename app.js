@@ -49,9 +49,16 @@ function getStoredTokens(){
   return { access, refresh, expiresAt };
 }
 
+// Thrown when a stored refresh token is rejected by Google (revoked, or —
+// most commonly here, since the OAuth client is in unverified/testing
+// status — expired at Google's fixed 7-day testing-mode lifetime). Distinct
+// from a plain network hiccup: this can't resolve itself on retry, the
+// person has to reconnect. See showAuthExpired() / its callers below.
+class AuthExpiredError extends Error {}
+
 async function getValidAccessToken(){
   const tokens = getStoredTokens();
-  if(!tokens) return null;
+  if(!tokens) return null; // never connected — expected, not an error
 
   if(Date.now() < tokens.expiresAt - 60000){
     return tokens.access;
@@ -66,11 +73,27 @@ async function getValidAccessToken(){
   const data = await res.json();
   if(!res.ok || data.error){
     console.error('Token refresh failed', data.error);
-    return null;
+    throw new AuthExpiredError(data.error || 'Token refresh failed');
   }
   localStorage.setItem('wingman_access_token', data.access_token);
   localStorage.setItem('wingman_token_expires_at', String(Date.now() + data.expires_in * 1000));
   return data.access_token;
+}
+
+// Drops back to the connect gate with an explanation, instead of leaving
+// mainContent showing stale/empty panels with no indication why nothing's
+// loading (the actual bug report this was written for). Tokens are cleared
+// so a future plain app-open behaves like a first-time connect, not a
+// silent retry-forever loop.
+function showAuthExpired(){
+  localStorage.removeItem('wingman_access_token');
+  localStorage.removeItem('wingman_refresh_token');
+  localStorage.removeItem('wingman_token_expires_at');
+  const msg = document.getElementById('connectGateMsg');
+  if(msg) msg.textContent = 'Google sign-in expired — reconnect to keep syncing.';
+  document.getElementById('connectGate').style.display = 'flex';
+  document.getElementById('mainContent').style.display = 'none';
+  document.getElementById('btnRefresh').style.display = 'none';
 }
 
 async function startConnect(){
@@ -526,8 +549,14 @@ function escapeHtml(str){
 
 // ---- Init ----
 async function refreshDashboard(){
-  const accessToken = await getValidAccessToken();
-  if(!accessToken) return;
+  let accessToken;
+  try{
+    accessToken = await getValidAccessToken();
+  }catch(err){
+    if(err instanceof AuthExpiredError){ showAuthExpired(); return; }
+    throw err;
+  }
+  if(!accessToken) return; // never connected — connectGate is already showing, nothing to do
   try{
     const { state } = await getRemoteState(accessToken);
     if(state){
@@ -544,10 +573,15 @@ async function refreshDashboard(){
 async function init(){
   const tokens = getStoredTokens();
 
+  // Wired unconditionally (not just in the never-connected branch below) so
+  // that showAuthExpired() — which can flip back to this screen mid-session,
+  // after mainContent has already been shown — leaves a working button
+  // rather than requiring a page reload to reconnect.
+  document.getElementById('btnConnect').addEventListener('click', startConnect);
+
   if(!tokens){
     document.getElementById('connectGate').style.display = 'flex';
     document.getElementById('mainContent').style.display = 'none';
-    document.getElementById('btnConnect').addEventListener('click', startConnect);
     return;
   }
 
