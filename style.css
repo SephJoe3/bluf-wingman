@@ -285,6 +285,9 @@ textarea:focus{outline:1px solid var(--accent); border-color:var(--accent);}
   color:var(--text-faint);
 }
 #lastSyncedText.stale{color:var(--warn);}
+.footer-info{display:flex; flex-direction:column; gap:2px;}
+#authAgeText:empty{display:none;}
+#authAgeText.stale{color:var(--warn);}
 .wingman-footer button{
   background:none;
   border:none;

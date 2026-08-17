@@ -8,6 +8,8 @@ const UPLOAD_BASE = 'https://www.googleapis.com/upload/drive/v3';
 const PENDING_QUEUE_KEY = 'wingman_pending_notes'; // localStorage key UNCHANGED from before — only the JS identifier was renamed (queue now holds typed entries, not just notes), so nothing already queued on a phone is lost across this update
 const DRAFT_KEY = 'wingman_note_draft';
 const STALE_MS = 4 * 60 * 60 * 1000; // "last synced" older than this gets flagged — a reasonable default, easy to tune later
+const AUTH_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000; // Google hard-expires the refresh token at this age while the OAuth client is in unverified/testing status (see callback.html) — not adjustable client-side, just what we're counting down to
+const AUTH_WARN_MS = 24 * 60 * 60 * 1000; // start flagging the footer once less than this much time is left, so there's a day of slack to notice and reconnect manually before it fails
 
 // ---- Small helpers ----
 function uid(){
@@ -89,11 +91,44 @@ function showAuthExpired(){
   localStorage.removeItem('wingman_access_token');
   localStorage.removeItem('wingman_refresh_token');
   localStorage.removeItem('wingman_token_expires_at');
+  localStorage.removeItem('wingman_connected_at');
   const msg = document.getElementById('connectGateMsg');
   if(msg) msg.textContent = 'Google sign-in expired — reconnect to keep syncing.';
   document.getElementById('connectGate').style.display = 'flex';
   document.getElementById('mainContent').style.display = 'none';
   document.getElementById('btnRefresh').style.display = 'none';
+}
+
+// Footer countdown against AUTH_LIFETIME_MS/AUTH_WARN_MS above, so the
+// person can reconnect manually a day ahead of the hard 7-day cutoff
+// instead of finding out via a dead dashboard (see showAuthExpired()).
+// wingman_connected_at is only set by callback.html's initial code
+// exchange (not by silent access-token refreshes, which don't reset
+// Google's clock) — so a pre-existing session from before this shipped
+// will have no value yet and just shows nothing until the next reconnect.
+function renderAuthAge(){
+  const el = document.getElementById('authAgeText');
+  if(!el) return;
+  const connectedAt = Number(localStorage.getItem('wingman_connected_at') || 0);
+  if(!connectedAt){
+    el.textContent = '';
+    el.classList.remove('stale');
+    return;
+  }
+  const age = Date.now() - connectedAt;
+  const remaining = AUTH_LIFETIME_MS - age;
+  const days = Math.floor(age / 86400000);
+  const soon = remaining <= AUTH_WARN_MS;
+
+  if(remaining <= 0){
+    el.textContent = 'Google session expired — reconnect';
+  }else if(soon){
+    const hoursLeft = Math.max(1, Math.ceil(remaining / 3600000));
+    el.textContent = `Google session expires in ~${hoursLeft}h — reconnect soon`;
+  }else{
+    el.textContent = days === 0 ? 'Google connected today' : `Google connected ${days}d ago`;
+  }
+  el.classList.toggle('stale', soon);
 }
 
 async function startConnect(){
@@ -123,6 +158,7 @@ function disconnect(){
   localStorage.removeItem('wingman_access_token');
   localStorage.removeItem('wingman_refresh_token');
   localStorage.removeItem('wingman_token_expires_at');
+  localStorage.removeItem('wingman_connected_at');
   window.location.reload();
 }
 
@@ -588,6 +624,7 @@ async function init(){
   document.getElementById('connectGate').style.display = 'none';
   document.getElementById('mainContent').style.display = 'block';
   document.getElementById('btnRefresh').style.display = 'flex';
+  renderAuthAge();
 
   document.getElementById('btnDisconnect').addEventListener('click', () => {
     if(confirm('Disconnect Google?')) disconnect();
@@ -596,6 +633,7 @@ async function init(){
     const btn = document.getElementById('btnRefresh');
     btn.classList.add('spinning');
     await refreshDashboard();
+    renderAuthAge();
     btn.classList.remove('spinning');
   });
 

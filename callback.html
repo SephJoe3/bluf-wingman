@@ -52,6 +52,14 @@
     localStorage.setItem('wingman_access_token', data.access_token);
     localStorage.setItem('wingman_refresh_token', data.refresh_token);
     localStorage.setItem('wingman_token_expires_at', String(Date.now() + data.expires_in * 1000));
+    // Marks when this refresh token was actually issued — separate from
+    // wingman_token_expires_at, which only tracks the short-lived access
+    // token and gets rewritten on every silent refresh. Google hard-expires
+    // the refresh token itself 7 days after issuance while this OAuth
+    // client is in unverified/testing status, and refreshing doesn't reset
+    // that clock — so this timestamp is what the footer countdown in
+    // app.js is measured against.
+    localStorage.setItem('wingman_connected_at', String(Date.now()));
     localStorage.removeItem('wingman_oauth_state');
     localStorage.removeItem('wingman_code_verifier');
 
