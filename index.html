@@ -44,8 +44,17 @@
         <button type="button" class="chip" data-prefix="✅ Follow-up: ">✅ Follow-up</button>
       </div>
       <textarea id="noteInput" placeholder="Jot a meeting note…" autocomplete="off"></textarea>
+      <label class="autosort-row">
+        <input type="checkbox" id="autoSortCheckbox">
+        Auto-sort into BLUF's Notes bucket (skips the manual "→ Task" step)
+      </label>
       <button class="btn btn-primary" id="btnSave">Save Note</button>
       <div class="save-status" id="saveStatus"></div>
+    </div>
+
+    <div class="dash-section">
+      <h2>Pending Notes in BLUF</h2>
+      <div id="pendingNotesList"><p class="empty-hint">Loading…</p></div>
     </div>
 
     <div class="dash-section">

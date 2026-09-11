@@ -7,6 +7,7 @@ const DRIVE_BASE = 'https://www.googleapis.com/drive/v3';
 const UPLOAD_BASE = 'https://www.googleapis.com/upload/drive/v3';
 const PENDING_QUEUE_KEY = 'wingman_pending_notes'; // localStorage key UNCHANGED from before — only the JS identifier was renamed (queue now holds typed entries, not just notes), so nothing already queued on a phone is lost across this update
 const DRAFT_KEY = 'wingman_note_draft';
+const AUTOSORT_KEY = 'wingman_autosort_default'; // remembers the auto-sort checkbox's last state, so it doesn't reset to off every time the app is reopened
 const STALE_MS = 4 * 60 * 60 * 1000; // "last synced" older than this gets flagged — a reasonable default, easy to tune later
 const AUTH_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000; // Google hard-expires the refresh token at this age while the OAuth client is in unverified/testing status (see callback.html) — not adjustable client-side, just what we're counting down to
 const AUTH_WARN_MS = 24 * 60 * 60 * 1000; // start flagging the footer once less than this much time is left, so there's a day of slack to notice and reconnect manually before it fails
@@ -228,7 +229,15 @@ async function getRemoteState(accessToken){
 // Pull-modify-push: always fetches the freshest remote copy right before
 // writing, rather than trusting a locally cached snapshot — since BLUF
 // may have written more recently than Wingman's last open.
-async function pushNote(noteText){
+//
+// `id`/`createdAt` are accepted (rather than always generated here) so a
+// note keeps the same identity from the moment it's queued through however
+// many retries it takes to actually land — see saveNote() and the
+// btnSave click handler in init(), which uses that same id for the
+// optimistic "Pending Notes in BLUF" entry (addOptimisticPendingNote()).
+// `source: 'wingman'` and `autoSort` are what BLUF's own notes.js
+// (processAutoSortNotes()) reads on the other end — see its CLAUDE.md.
+async function pushNote(noteText, { id, createdAt, autoSort = false } = {}){
   const accessToken = await getValidAccessToken();
   if(!accessToken) throw new Error('Not connected');
 
@@ -236,7 +245,14 @@ async function pushNote(noteText){
   const base = state || { buckets: [], tasks: [], captures: [], notes: [], dayStart: null, focus: {}, meta: {} };
 
   base.notes = base.notes || [];
-  base.notes.push({ id: uid(), text: noteText, createdAt: Date.now(), declutteredText: null });
+  base.notes.push({
+    id: id || uid(),
+    text: noteText,
+    createdAt: createdAt || Date.now(),
+    declutteredText: null,
+    source: 'wingman',
+    autoSort: !!autoSort
+  });
   base.meta = base.meta || {};
   base.meta.lastModified = Date.now();
 
@@ -300,9 +316,17 @@ function enqueue(entry){
   setPendingQueue(queue);
 }
 
-async function saveNote(text){
-  enqueue({ type: 'note', text });
+// Assigns id/createdAt up front (rather than letting pushNote() generate
+// them at push time) so a note queued while offline keeps one stable
+// identity across retries, and so the caller can hand that same id to
+// addOptimisticPendingNote() for the "Pending Notes in BLUF" list without
+// waiting on the actual network write.
+async function saveNote(text, autoSort){
+  const id = uid();
+  const createdAt = Date.now();
+  enqueue({ type: 'note', id, text, createdAt, autoSort: !!autoSort });
   await flushPendingQueue();
+  return { id, createdAt };
 }
 
 async function appendTaskNote(taskId, text){
@@ -319,7 +343,7 @@ async function flushPendingQueue(){
     const entry = remaining[0];
     try{
       if(entry.type === 'taskNote') await pushTaskNoteAppend(entry.taskId, entry.text);
-      else await pushNote(entry.text); // 'note' — default/legacy shape
+      else await pushNote(entry.text, { id: entry.id, createdAt: entry.createdAt, autoSort: entry.autoSort }); // 'note' — default/legacy shape
       remaining.shift();
       flushed++;
     }catch(err){
@@ -375,11 +399,53 @@ function taskInlineBadges(task){
 
 function renderDashboard(state){
   currentState = state;
+  renderPendingNotes(state);
   renderFocusCard(state);
   renderUpNext(state);
   renderFlaggedSection(state);
   renderStats(state);
   renderBucketAccordion(state);
+}
+
+// Notes this phone has pushed that BLUF hasn't processed yet — still just
+// sitting in the shared blob's `notes[]` array, either waiting on the
+// person's next "→ Task" click in BLUF's Notes zone, or (if autoSort was
+// on) waiting on BLUF's own next Drive sync to auto-promote it (see
+// processAutoSortNotes() in BLUF's js/notes.js). A note drops off this
+// list the moment BLUF removes it from notes[] — promoted or discarded,
+// either way that's the "went through" signal this section exists to give,
+// since a plain sync success only ever meant the Drive write landed, not
+// that BLUF did anything with it yet.
+function renderPendingNotes(state){
+  const el = document.getElementById('pendingNotesList');
+  if(!el) return;
+  const pending = (state.notes || [])
+    .filter(n => n.source === 'wingman')
+    .sort((a, b) => b.createdAt - a.createdAt);
+
+  el.innerHTML = pending.length
+    ? pending.map(n => `
+        <div class="dash-queue-item pending-note-item" data-note-id="${n.id}">
+          <div class="dash-queue-item-main">${escapeHtml(truncate(n.declutteredText || n.text, 120))}</div>
+          <div class="pending-note-status">${n.autoSort ? '⚡ auto-sorting on next BLUF sync' : '🖐 waiting on a tap in BLUF'}</div>
+        </div>`).join('')
+    : `<p class="empty-hint">Nothing waiting — everything you've sent has landed in BLUF.</p>`;
+}
+
+// Shows a just-saved note in "Pending Notes in BLUF" immediately, instead
+// of waiting for the next manual refresh tap — same reasoning as the
+// task-note-append optimistic update below (Wingman has no background
+// auto-refresh, and pushNote()'s own pull-modify-push write already
+// re-fetches fresh state as its actual base, so this is purely a
+// render-layer convenience, not a weakening of that guarantee). Does
+// nothing if a dashboard hasn't loaded yet (currentState still null) —
+// the note will simply appear once the in-flight initial refresh
+// completes instead.
+function addOptimisticPendingNote({ id, text, createdAt, autoSort }){
+  if(!currentState) return;
+  currentState.notes = currentState.notes || [];
+  currentState.notes.push({ id, text, createdAt, declutteredText: null, source: 'wingman', autoSort: !!autoSort });
+  renderPendingNotes(currentState);
 }
 
 function renderFocusCard(state){
@@ -639,12 +705,22 @@ async function init(){
 
   const noteInput = document.getElementById('noteInput');
   const statusEl = document.getElementById('saveStatus');
+  const autoSortInput = document.getElementById('autoSortCheckbox');
 
   // Draft persistence — an in-progress note survives an accidental app
   // close (e.g. phone locks) instead of being lost before Save is tapped.
   const draft = localStorage.getItem(DRAFT_KEY);
   if(draft) noteInput.value = draft;
   noteInput.addEventListener('input', () => localStorage.setItem(DRAFT_KEY, noteInput.value));
+
+  // Sticky, not per-note-reset — most sessions are either "I'm dumping
+  // stuff BLUF should just sort" or "I'm capturing stuff I want to review
+  // myself first," rarely a mix, so remembering the last choice beats
+  // defaulting to off (or on) every single time.
+  autoSortInput.checked = localStorage.getItem(AUTOSORT_KEY) === 'true';
+  autoSortInput.addEventListener('change', () => {
+    localStorage.setItem(AUTOSORT_KEY, String(autoSortInput.checked));
+  });
 
   // Quick-prefix chips — tap to prepend a short label to the note, cuts
   // typing on the go. Purely client-side text insertion, no sync change.
@@ -661,10 +737,12 @@ async function init(){
   document.getElementById('btnSave').addEventListener('click', async () => {
     const text = noteInput.value.trim();
     if(!text) return;
+    const autoSort = autoSortInput.checked;
     statusEl.textContent = 'Saving…';
     statusEl.className = 'save-status pending';
     try{
-      await saveNote(text);
+      const { id, createdAt } = await saveNote(text, autoSort);
+      addOptimisticPendingNote({ id, text, createdAt, autoSort });
       vibrateSuccess();
       const pendingLeft = getPendingQueue().length;
       statusEl.textContent = pendingLeft ? `Saved locally — ${pendingLeft} note(s) waiting to sync` : 'Saved and synced';
