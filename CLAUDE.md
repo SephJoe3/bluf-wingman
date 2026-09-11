@@ -89,6 +89,28 @@ desktop, Android + Firefox on phone. That last detail matters — see
   no longer exists remotely (completed/deleted in BLUF since it was
   queued), which is dropped deliberately (`TaskNotFoundError`) so one
   undeliverable entry can't block everything queued behind it forever.
+- **Auto-sort flag + "Pending Notes in BLUF"**: `pushNote()` now stamps
+  every note it pushes with `source: 'wingman'` and an `autoSort`
+  boolean, driven by a checkbox next to Save Note (its last state is
+  remembered via `wingman_autosort_default` in `localStorage`, since a
+  session usually leans one way or the other). BLUF's own `js/notes.js`
+  (`processAutoSortNotes()`, see its CLAUDE.md) is what actually reads
+  `autoSort` and promotes the note into its "Notes" bucket on its next
+  sync — this app never touches buckets/tasks directly, it only sets the
+  flag. The "Pending Notes in BLUF" dashboard section
+  (`renderPendingNotes()`) exists because a successful save here only
+  ever meant the Drive write landed, not that BLUF had done anything
+  with it — it lists every `notes[]` entry with `source === 'wingman'`
+  from the freshly-pulled state, so a note stays listed until BLUF
+  actually removes it (auto-promoted, manually promoted, or discarded
+  there) — that disappearance is the "went through" signal. A note also
+  gets added to this list optimistically the moment Save is tapped
+  (`addOptimisticPendingNote()`, same reasoning/pattern as the
+  task-note-append optimistic update below) so it doesn't wait on a
+  manual refresh to show up. `saveNote()` now assigns the note's `id`/
+  `createdAt` itself (rather than letting `pushNote()` generate them at
+  push time) so the id stays stable across offline retries and matches
+  the one used for the optimistic entry.
 - **Task-note append** (`pushTaskNoteAppend()`): same pull-modify-push
   shape as `pushNote()`, but finds one task by id in the freshly-pulled
   state and does `task.notes = existing ? existing + '\n\n[stamp] ' +
@@ -151,6 +173,16 @@ netlify/functions/token.js           Server-side OAuth token exchange (the secre
    specific task, tap-to-expand from within its bucket group; plus a
    persistent pending-sync count badge, capture-draft persistence,
    quick-prefix chips, and vibration feedback on save.
+6. **Auto-sort flag + "Pending Notes in BLUF"** — closed the loop where
+   a successful save here gave no indication BLUF had actually done
+   anything with the note (only that the Drive write succeeded — it
+   still needed a manual "→ Task" click over there). A checkbox next to
+   Save Note flags a note `autoSort: true`, which BLUF's own next Drive
+   sync reads to auto-promote it into a "Notes" bucket without that
+   click (see Architecture above, and BLUF's own CLAUDE.md for the
+   promotion logic). A new "Pending Notes in BLUF" dashboard section
+   lists every note this phone has sent that BLUF hasn't processed yet,
+   updated optimistically on save and reconciled on every refresh.
 
 ## Known gaps / explicitly deferred
 
